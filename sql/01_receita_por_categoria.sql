@@ -1,8 +1,8 @@
 -- 01_receita_por_categoria.sql
--- Pergunta: quais categorias de produto geram mais receita?
--- Mede: receita (soma do preço dos itens) de pedidos entregues, por categoria
--- de produto, com tradução para inglês e participação no total.
--- Observação: 610 produtos não têm categoria informada e caem em "sem_categoria".
+-- Quais categorias geram mais receita?
+-- Considero só pedidos entregues e somo o preço dos itens (sem frete).
+-- 610 produtos não têm categoria no cadastro, então agrupo eles como
+-- 'sem_categoria' em vez de perder essa receita.
 
 SELECT
     COALESCE(t.product_category_name_english, 'sem_categoria') AS categoria_en,
@@ -10,6 +10,7 @@ SELECT
     COUNT(DISTINCT i.order_id) AS pedidos,
     COUNT(*) AS itens_vendidos,
     ROUND(SUM(i.price), 2) AS receita_brl,
+    -- participação sobre a receita total de pedidos entregues
     ROUND(100.0 * SUM(i.price) / (
         SELECT SUM(i2.price)
         FROM order_items i2

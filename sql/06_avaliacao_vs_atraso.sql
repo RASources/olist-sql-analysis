@@ -1,8 +1,9 @@
 -- 06_avaliacao_vs_atraso.sql
--- Pergunta: o atraso na entrega derruba a avaliação do cliente?
--- Mede: nota média de avaliação, percentual de notas 1-2 e percentual de
--- nota 5 por faixa de atraso na entrega (no prazo, 1-3, 4-7 e 8+ dias).
--- Só entram pedidos entregues que têm avaliação registrada.
+-- O atraso na entrega derruba a avaliação?
+-- Divido os pedidos em faixas de atraso (entrega real menos data estimada)
+-- e comparo a nota de cada faixa.
+-- Só pedidos entregues com avaliação. O atraso é fracionado (julianday),
+-- então 0,5 dia de atraso já cai em '1 a 3 dias'.
 
 SELECT
     CASE
@@ -20,4 +21,6 @@ JOIN orders o ON o.order_id = r.order_id
 WHERE o.order_status = 'delivered'
   AND o.order_delivered_customer_date IS NOT NULL
 GROUP BY 1
+-- ordena da faixa menos atrasada para a mais atrasada (pelo menor atraso
+-- de cada grupo), já que ordenar pelo nome da faixa sairia fora de ordem
 ORDER BY MIN(julianday(o.order_delivered_customer_date) - julianday(o.order_estimated_delivery_date));

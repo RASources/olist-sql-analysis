@@ -1,7 +1,10 @@
 -- 05_meios_pagamento.sql
--- Pergunta: como os clientes pagam?
--- Mede: número de pagamentos, participação no total, valor total, valor médio
--- e parcelamento médio por meio de pagamento.
+-- Como os clientes pagam?
+-- Aqui não filtro por status do pedido: olho todos os pagamentos
+-- registrados, inclusive de pedidos cancelados. A ideia é ver o
+-- comportamento de pagamento, não a receita.
+-- Parcelas médias só fazem sentido para cartão de crédito; nos outros
+-- meios o valor é sempre 1.
 
 SELECT
     payment_type AS meio_pagamento,

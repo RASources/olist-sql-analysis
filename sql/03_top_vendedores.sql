@@ -1,7 +1,8 @@
 -- 03_top_vendedores.sql
--- Pergunta: quem são os maiores vendedores do marketplace?
--- Mede: receita, número de pedidos e preço médio do item dos 10 maiores
--- vendedores (sellers), considerando apenas pedidos entregues.
+-- Quem são os 10 maiores vendedores do marketplace?
+-- Ranking por receita, só pedidos entregues. Incluo o preço médio do item
+-- porque receita sozinha esconde a diferença entre quem vende muito barato
+-- e quem vende pouco e caro.
 
 SELECT
     i.seller_id AS vendedor,

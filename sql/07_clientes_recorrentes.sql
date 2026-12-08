@@ -1,10 +1,10 @@
 -- 07_clientes_recorrentes.sql
--- Pergunta: os clientes voltam a comprar?
--- Mede: quantos clientes fizeram mais de um pedido e quanto da receita vem
--- deles. Cliente = customer_unique_id (a mesma pessoa pode ter mais de um
--- customer_id). Só entram pedidos entregues.
--- A primeira consulta mostra a divisão de clientes e pedidos por segmento;
--- a segunda, a divisão da receita.
+-- Os clientes voltam a comprar?
+-- Cliente = customer_unique_id. O customer_id muda a cada pedido, então
+-- contar por ele faria todo mundo parecer cliente de uma compra só.
+-- Só pedidos entregues. Segmento: comprou 1 vez ou recorrente (2+ pedidos).
+-- Faço em duas consultas: primeiro quantos clientes e pedidos há em cada
+-- segmento, depois quanto da receita vem de cada um.
 
 -- Clientes e pedidos por segmento
 WITH pedidos_por_cliente AS (

@@ -1,7 +1,9 @@
 -- 08_evolucao_receita_mensal.sql
--- Pergunta: como a receita evoluiu mês a mês?
--- Mede: receita, frete, número de pedidos e ticket médio por mês de compra,
--- considerando apenas pedidos entregues.
+-- Como a receita evoluiu mês a mês?
+-- Agrupo pelo mês da compra (não da entrega), só pedidos entregues.
+-- Cuidado ao ler os extremos: o começo da série (2016) tem quase nenhum
+-- pedido, e os últimos meses de 2018 não aparecem porque o dataset
+-- termina em 17/10/2018 e esses pedidos ainda não tinham sido entregues.
 
 SELECT
     strftime('%Y-%m', o.order_purchase_timestamp) AS mes,
