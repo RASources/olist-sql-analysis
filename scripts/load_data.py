@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Carrega os CSVs do Brazilian E-Commerce Public Dataset by Olist em um banco SQLite.
+"""Carrega os CSVs da Olist em um banco SQLite.
 
 Uso:
     python3 scripts/load_data.py [--data data] [--db olist.db]
 
-- Baixa os dados de https://github.com/olist/work-at-olist-data (pasta datasets/)
-  ou do Kaggle (olistbr/brazilian-ecommerce) e coloca os 9 CSVs em data/.
-- O script apaga o banco anterior, cria as 9 tabelas, importa os CSVs e
-  cria índices úteis para as análises em sql/.
-- Valores vazios viram NULL. CEPs são guardados como TEXT para preservar
-  zeros à esquerda.
+Os 9 CSVs precisam estar na pasta data/. Dá para baixar do Kaggle
+(olistbr/brazilian-ecommerce) ou do espelho no GitHub
+(olist/work-at-olist-data, pasta datasets/).
+
+O script apaga o banco anterior, cria as tabelas, importa tudo e cria alguns
+índices para as consultas em sql/ rodarem mais rápido. Campo vazio vira NULL.
+CEP fica como TEXT para não perder o zero à esquerda.
 """
 
 import argparse
@@ -62,6 +63,7 @@ TABLES = {
         ("customer_city", "TEXT"),
         ("customer_state", "TEXT"),
     ]),
+    # "lenght" está escrito errado mesmo, é assim que vem no CSV original
     "products": ("olist_products_dataset.csv", [
         ("product_id", "TEXT"),
         ("product_category_name", "TEXT"),
@@ -92,6 +94,7 @@ TABLES = {
     ]),
 }
 
+# colunas usadas em JOIN nas consultas
 INDEXES = [
     ("idx_orders_customer_id", "orders", "customer_id"),
     ("idx_orders_purchase", "orders", "order_purchase_timestamp"),
@@ -106,7 +109,7 @@ INDEXES = [
 
 
 def convert(value, col_type):
-    """Converte um campo do CSV para o tipo da coluna; vazio vira NULL."""
+    """Converte o campo do CSV para o tipo da coluna. Vazio ou inválido vira None."""
     if value is None or value == "":
         return None
     if col_type == "INTEGER":
@@ -124,50 +127,58 @@ def convert(value, col_type):
 
 def main():
     parser = argparse.ArgumentParser(description="Carrega os CSVs da Olist em SQLite.")
-    parser.add_argument("--data", default="data", help="Pasta com os CSVs (padrão: data)")
-    parser.add_argument("--db", default="olist.db", help="Arquivo do banco (padrão: olist.db)")
+    parser.add_argument("--data", default="data", help="pasta com os CSVs (padrão: data)")
+    parser.add_argument("--db", default="olist.db", help="arquivo do banco (padrão: olist.db)")
     args = parser.parse_args()
 
+    # caminhos relativos são resolvidos a partir da raiz do projeto,
+    # então o script funciona de qualquer diretório
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     data_dir = args.data if os.path.isabs(args.data) else os.path.join(project_root, args.data)
     db_path = args.db if os.path.isabs(args.db) else os.path.join(project_root, args.db)
 
     missing = [f for f, _ in TABLES.values() if not os.path.exists(os.path.join(data_dir, f))]
     if missing:
-        print("ERRO: arquivos CSV não encontrados em", data_dir)
+        print("Faltam arquivos CSV em", data_dir)
         for f in missing:
             print("  -", f)
-        print("Baixe os 9 CSVs de https://github.com/olist/work-at-olist-data (pasta datasets/)")
+        print("Baixe em https://github.com/olist/work-at-olist-data (pasta datasets/)")
         sys.exit(1)
 
     if os.path.exists(db_path):
         os.remove(db_path)
 
     conn = sqlite3.connect(db_path)
+    # sem journal e sem fsync a carga fica bem mais rápida; como o banco
+    # é recriado do zero a cada execução, não faz falta
     conn.execute("PRAGMA journal_mode = OFF")
     conn.execute("PRAGMA synchronous = OFF")
     cur = conn.cursor()
 
     for table, (filename, columns) in TABLES.items():
-        cols_sql = ", ".join(f'"{name}" {ctype}' for name, ctype in columns)
-        cur.execute(f'DROP TABLE IF EXISTS "{table}"')
-        cur.execute(f'CREATE TABLE "{table}" ({cols_sql})')
+        col_names = [name for name, _ in columns]
+        cols_def = ", ".join(f'"{name}" {ctype}' for name, ctype in columns)
+        cols_list = ", ".join(f'"{name}"' for name in col_names)
+        placeholders = ", ".join("?" for _ in col_names)
+
+        cur.execute(f'CREATE TABLE "{table}" ({cols_def})')
+        insert_sql = f'INSERT INTO "{table}" ({cols_list}) VALUES ({placeholders})'
 
         path = os.path.join(data_dir, filename)
+        # utf-8-sig para ignorar o BOM, se o arquivo tiver
+        # newline="" é necessário para o csv lidar com quebra de linha
+        # dentro de campo (acontece nos comentários das avaliações)
         with open(path, newline="", encoding="utf-8-sig") as fh:
             reader = csv.DictReader(fh)
-            col_names = [name for name, _ in columns]
-            placeholders = ", ".join("?" for _ in col_names)
-            sql = f'INSERT INTO "{table}" ({", ".join(chr(34) + c + chr(34) for c in col_names)}) VALUES ({placeholders})'
             batch, total = [], 0
             for row in reader:
                 batch.append(tuple(convert(row.get(name), ctype) for name, ctype in columns))
                 if len(batch) >= 5000:
-                    cur.executemany(sql, batch)
+                    cur.executemany(insert_sql, batch)
                     total += len(batch)
                     batch = []
             if batch:
-                cur.executemany(sql, batch)
+                cur.executemany(insert_sql, batch)
                 total += len(batch)
         print(f"{table:<35} {total:>9,} linhas")
 
@@ -175,7 +186,7 @@ def main():
         cur.execute(f'CREATE INDEX IF NOT EXISTS "{name}" ON "{table}" ("{column}")')
     conn.commit()
 
-    print("\nÍndices criados:", len(INDEXES))
+    print(f"\n{len(INDEXES)} índices criados")
     print("Banco pronto em:", db_path)
     conn.close()
 
