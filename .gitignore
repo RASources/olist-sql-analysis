@@ -1,0 +1,14 @@
+# Dados brutos (baixar de https://github.com/olist/work-at-olist-data/tree/master/datasets)
+data/
+*.csv
+
+# Banco SQLite gerado pelo script de carga
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.pyc
+.venv/
